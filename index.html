@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8" />
+  <title>Reverse Playback Demo</title>
+  <style>
+    body { font-family: sans-serif; }
+    video { max-width: 480px; display: block; margin-top: 10px; }
+    button { margin-right: 8px; }
+  </style>
+</head>
+<body>
+  <h1>Reverse playback (no audio)</h1>
+
+  <input type="file" id="file" accept="video/*" />
+  <br><br>
+
+  <button id="playNormal">Play normal</button>
+  <button id="playReverse">Play reverse</button>
+  <button id="pause">Pause</button>
+
+  <video id="video" controls muted></video>
+
+  <script>
+    const fileInput = document.getElementById('file');
+    const video = document.getElementById('video');
+    const playNormalBtn = document.getElementById('playNormal');
+    const playReverseBtn = document.getElementById('playReverse');
+    const pauseBtn = document.getElementById('pause');
+
+    let reverseInterval = null;
+    const fps = 30; // approx frames per second
+    const step = 1 / fps; // seconds to jump per frame
+
+    // Load selected file into video element
+    fileInput.addEventListener('change', () => {
+      const file = fileInput.files[0];
+      if (!file) return;
+      const url = URL.createObjectURL(file);
+      video.src = url;
+      video.currentTime = 0;
+    });
+
+    function clearReverse() {
+      if (reverseInterval) {
+        clearInterval(reverseInterval);
+        reverseInterval = null;
+      }
+    }
+
+    // Normal forward playback
+    playNormalBtn.addEventListener('click', () => {
+      clearReverse();
+      if (!video.src) return;
+      video.playbackRate = 1;
+      video.play();
+    });
+
+    // Reverse playback effect
+    playReverseBtn.addEventListener('click', () => {
+      clearReverse();
+      if (!video.src) return;
+
+      video.pause();      // we control time manually
+      video.muted = true; // no audio
+
+      reverseInterval = setInterval(() => {
+        if (video.currentTime <= 0) {
+          clearReverse();
+          video.pause();
+          video.currentTime = 0;
+          return;
+        }
+        video.currentTime = Math.max(0, video.currentTime - step);
+      }, step * 1000); // ms
+    });
+
+    // Pause both modes
+    pauseBtn.addEventListener('click', () => {
+      clearReverse();
+      video.pause();
+    });
+  </script>
+</body>
+</html>
