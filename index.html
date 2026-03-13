@@ -2,22 +2,24 @@
 <html>
 <head>
   <meta charset="UTF-8" />
-  <title>Reverse Playback Demo</title>
+  <title>ReVid - 9s Block Reverse Playback</title>
   <style>
-    body { font-family: sans-serif; }
+    body { font-family: sans-serif; padding: 16px; }
     video { max-width: 480px; display: block; margin-top: 10px; }
-    button { margin-right: 8px; }
+    button { margin-right: 8px; margin-top: 8px; }
   </style>
 </head>
 <body>
-  <h1>Reverse playback (no audio)</h1>
+  <h1>ReVid - 9s Reverse Blocks (Playback only)</h1>
 
   <input type="file" id="file" accept="video/*" />
   <br><br>
 
   <button id="playNormal">Play normal</button>
-  <button id="playReverse">Play reverse</button>
+  <button id="playBlocksReverse">Play 9s blocks reverse</button>
   <button id="pause">Pause</button>
+
+  <p id="info"></p>
 
   <video id="video" controls muted></video>
 
@@ -25,60 +27,108 @@
     const fileInput = document.getElementById('file');
     const video = document.getElementById('video');
     const playNormalBtn = document.getElementById('playNormal');
-    const playReverseBtn = document.getElementById('playReverse');
+    const playBlocksReverseBtn = document.getElementById('playBlocksReverse');
     const pauseBtn = document.getElementById('pause');
+    const infoEl = document.getElementById('info');
 
-    let reverseInterval = null;
-    const fps = 30; // approx frames per second
-    const step = 1 / fps; // seconds to jump per frame
+    const BLOCK = 9; // seconds per block
+    const fps = 30;
+    const step = 1 / fps;
 
-    // Load selected file into video element
+    let mode = 'normal'; // 'normal' | 'blocksReverse'
+    let timer = null;
+
+    // Load user video
     fileInput.addEventListener('change', () => {
       const file = fileInput.files[0];
       if (!file) return;
       const url = URL.createObjectURL(file);
       video.src = url;
       video.currentTime = 0;
+      mode = 'normal';
+      infoEl.textContent = '';
+      stopTimer();
     });
 
-    function clearReverse() {
-      if (reverseInterval) {
-        clearInterval(reverseInterval);
-        reverseInterval = null;
+    function stopTimer() {
+      if (timer) {
+        cancelAnimationFrame(timer);
+        timer = null;
       }
     }
 
-    // Normal forward playback
-    playNormalBtn.addEventListener('click', () => {
-      clearReverse();
+    function playNormal() {
+      mode = 'normal';
+      stopTimer();
       if (!video.src) return;
+      video.muted = false; // normal mode me audio chala sakte ho
       video.playbackRate = 1;
       video.play();
-    });
+      infoEl.textContent = 'Playing normally';
+    }
 
-    // Reverse playback effect
-    playReverseBtn.addEventListener('click', () => {
-      clearReverse();
+    function playBlocksReverse() {
+      mode = 'blocksReverse';
+      stopTimer();
       if (!video.src) return;
 
-      video.pause();      // we control time manually
-      video.muted = true; // no audio
+      video.pause();
+      video.muted = true; // tumhara idea: audio off
+      infoEl.textContent = 'Playing with each 9s block reversed (playback only)';
 
-      reverseInterval = setInterval(() => {
-        if (video.currentTime <= 0) {
-          clearReverse();
-          video.pause();
-          video.currentTime = 0;
+      let lastTime = performance.now();
+
+      function tick(now) {
+        if (mode !== 'blocksReverse') return;
+
+        const dt = (now - lastTime) / 1000;
+        lastTime = now;
+
+        const duration = video.duration || 0;
+        if (duration <= 0) {
+          timer = requestAnimationFrame(tick);
           return;
         }
-        video.currentTime = Math.max(0, video.currentTime - step);
-      }, step * 1000); // ms
+
+        const logicalForward = video.currentTime + dt;
+
+        if (logicalForward >= duration) {
+          video.currentTime = duration;
+          stopTimer();
+          return;
+        }
+
+        // Block index jaisa ki normal forward playback me hota
+        const blockIndex = Math.floor(logicalForward / BLOCK);
+        const blockStart = blockIndex * BLOCK;
+        const blockEnd = Math.min(blockStart + BLOCK, duration);
+
+        const offsetInBlock = logicalForward - blockStart;
+        const mappedTime = Math.max(
+          blockStart,
+          Math.min(blockEnd, blockEnd - offsetInBlock)
+        );
+
+        video.currentTime = mappedTime;
+
+        timer = requestAnimationFrame(tick);
+      }
+
+      lastTime = performance.now();
+      timer = requestAnimationFrame(tick);
+    }
+
+    playNormalBtn.addEventListener('click', playNormal);
+    playBlocksReverseBtn.addEventListener('click', playBlocksReverse);
+
+    pauseBtn.addEventListener('click', () => {
+      stopTimer();
+      video.pause();
+      infoEl.textContent = 'Paused';
     });
 
-    // Pause both modes
-    pauseBtn.addEventListener('click', () => {
-      clearReverse();
-      video.pause();
+    video.addEventListener('ended', () => {
+      stopTimer();
     });
   </script>
 </body>
